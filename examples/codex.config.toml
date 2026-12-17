@@ -1,0 +1,8 @@
+# Merge this table into the Codex CLI configuration and edit absolute paths.
+[mcp_servers.host_ai_subagent]
+command = "/opt/host-ai-subagent/.venv/bin/host-ai-subagent"
+args = ["--config", "/opt/host-ai-subagent/examples/subagent.toml"]
+enabled_tools = ["subagent_status", "analyze_workspace"]
+startup_timeout_sec = 10
+tool_timeout_sec = 180
+default_tools_approval_mode = "prompt"

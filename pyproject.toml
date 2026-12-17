@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "host-ai-subagent"
+version = "0.1.0"
+description = "Local model workspace analysis exposed via MCP"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = ["mcp==2.1.1", "httpx==0.28.1", "pydantic>=2.12,<3"]
+
+[project.optional-dependencies]
+test = ["pytest>=9,<10"]
+
+[project.scripts]
+host-ai-subagent = "host_ai_subagent.server:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
