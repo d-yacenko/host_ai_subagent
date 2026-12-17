@@ -52,3 +52,22 @@ model_reasoning_effort = "high"
 Для основной задачи укажите ведущему целевой workspace, относительные пути, критерии приёмки и желаемые результаты. Например: «Через host_ai_subagent найди причину ошибочного subtotal, верни расположение и предложи минимальную правку. Сверь ответ с источниками». Учебный ответ должен обнаружить сложение в `pricing.py` при требуемом умножении из `requirements.md`. [Параметры модели в Codex](https://learn.chatgpt.com/docs/config-file/config-reference).
 
 MCP доступен ведущему как инструмент делегирования. Если понадобится отдельный нативный профиль субагента Codex, он тоже сможет вызывать этот MCP. Модель самого нативного профиля определяет конфигурация Codex, а Qwen запускается внутри MCP Harness. [Субагенты в Codex](https://learn.chatgpt.com/docs/agent-configuration/subagents).
+
+## 4. Подключить субагента-разработчика
+
+`host-ai-developer` — второй процесс MCP. Ведущая модель вызывает `develop` и читает короткий отчёт: итог, пути и имена инструментов. Содержимое файлов в отчёт не входит, его видит локальная Qwen. Для сравнения сохраните `metrics.input_tokens` и `report_chars`. Первое — работа, оставшаяся на локальной модели. Второе — размер ответа, который видит ведущая модель.
+
+Процесс не запускает и не останавливает llama-server. Он сам выполняется на `host`, где сервер уже слушает `127.0.0.1:18080`. Ноутбук подключается к этому процессу по SSH и не открывает туннель на локальный порт.
+
+В [примере](../examples/developer.toml) включены filesystem, fetch, sequential thinking и DuckDB. Git, GitHub, Jupyter, Playwright, Docker и container-use записаны и выключены. Git включайте на отдельном доверенном клоне. GitHub берёт токен из окружения процесса, не из файла. Jupyter, браузер и сокет Docker включайте, когда соответствующая среда уже запущена. `{workspace}` подставляется абсолютным путём рабочего каталога. Для `npx` нужен Node 24, для `uvx` — uv.
+
+```toml
+[mcp_servers.host_ai_developer]
+command = "ssh"
+args = ["-T", "-o", "BatchMode=yes", "-o", "LogLevel=ERROR", "host", "/home/d.yacenko/host_ai_subagent/.venv/bin/host-ai-developer", "--config", "/home/d.yacenko/host_ai_subagent/examples/developer.toml"]
+enabled_tools = ["developer_status", "develop"]
+startup_timeout_sec = 20
+tool_timeout_sec = 600
+```
+
+Сначала вызовите `developer_status`. При `ready=true` передайте одну короткую задачу и сверьте `report_chars` с `metrics.input_tokens`. Пока слот llama занят другим процессом, генерация ждёт этот слот.

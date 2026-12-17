@@ -1,0 +1,117 @@
+# Отдельный MCP-процесс разработчика. Ведущая модель вызывает develop.
+# Процесс запускается на host, где llama-server уже слушает 127.0.0.1:18080.
+# Этот файл его не перезапускает. С ноутбука Cursor подключается командой ssh host.
+
+workspace = "workspace"
+state_dir = "state"
+
+[llama]
+base_url = "http://127.0.0.1:18080"
+model = "Qwen4-35B-A3B"
+context_tokens = 65536
+max_tokens = 4096
+reasoning_effort = "high"
+reasoning_budget_tokens = 3200
+
+[limits]
+timeout_seconds = 600
+max_turns = 12
+max_tool_calls = 24
+
+# Пишет только в каталог workspace. Для npx нужен Node 24.
+[[tools]]
+name = "filesystem"
+enabled = true
+required = true
+command = "npx"
+args = ["-y", "@modelcontextprotocol/server-filesystem@2.4.3", "{workspace}"]
+allow = [
+  "write_file",
+  "append_file",
+  "edit_file",
+  "create_directory",
+  "list_directory",
+  "list_directory_with_sizes",
+  "directory_tree",
+  "search_files",
+  "get_file_info",
+  "list_allowed_directories",
+  "move_file",
+]
+
+# Включайте на отдельном доверенном клоне. Учебный workspace лежит внутри этого репозитория.
+[[tools]]
+name = "git"
+enabled = false
+required = false
+command = "uvx"
+args = ["mcp-server-git==2026.12.11", "--repository", "{workspace}"]
+
+[[tools]]
+name = "fetch"
+enabled = true
+required = false
+command = "uvx"
+args = ["mcp-server-fetch==2026.12.11"]
+
+[[tools]]
+name = "thinking"
+enabled = true
+required = false
+command = "npx"
+args = ["-y", "@modelcontextprotocol/server-sequential-thinking@2.2.1"]
+
+[[tools]]
+name = "duckdb"
+enabled = true
+required = false
+command = "uvx"
+args = ["mcp-server-motherduck", "--db-path", ":memory:", "--read-write"]
+
+# Токен задаётся в окружении процесса. В этот файл его не записывайте.
+[[tools]]
+name = "github"
+enabled = false
+required = false
+command = "npx"
+args = ["-y", "@modelcontextprotocol/server-github"]
+env_pass = ["GITHUB_PERSONAL_ACCESS_TOKEN"]
+
+# Ядро Jupyter с нужными пакетами. Тяжёлый ML не идёт через WASM.
+[[tools]]
+name = "jupyter"
+enabled = false
+required = false
+command = "uvx"
+args = ["jupyter-mcp-server"]
+
+[[tools]]
+name = "playwright"
+enabled = false
+required = false
+command = "npx"
+args = ["-y", "@playwright/mcp"]
+
+# Нужен доступ к сокету Docker. На общем хосте включать отдельно.
+[[tools]]
+name = "docker"
+enabled = false
+required = false
+command = "uvx"
+args = ["mcp-server-docker"]
+
+[[tools]]
+name = "sandbox"
+enabled = false
+required = false
+command = "container-use"
+args = ["stdio"]
+
+# На host с подготовленным образом поставьте runtime = "docker" и image.
+[checks]
+runtime = "process"
+
+[[checks.recipes]]
+id = "pytest"
+argv = ["python3", "-m", "pytest", "-q"]
+timeout_seconds = 60

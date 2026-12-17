@@ -40,6 +40,21 @@ class Llama:
         ):
             raise InferenceError("model_or_context_mismatch")
 
+    async def slot_busy(self):
+        try:
+            response = await self.client.get(
+                self.settings.base_url.rstrip("/") + "/slots", timeout=4
+            )
+            response.raise_for_status()
+            value = response.json()
+        except (httpx.HTTPError, ValueError):
+            raise InferenceError("inference_unavailable") from None
+        if not isinstance(value, list):
+            raise InferenceError("invalid_model_response")
+        return any(
+            isinstance(slot, dict) and slot.get("is_processing") is True for slot in value
+        )
+
     def _body(self, messages, tools):
         settings = self.settings
         body = {

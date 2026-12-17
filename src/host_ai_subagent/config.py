@@ -1,9 +1,16 @@
 """Operator-owned configuration for the workspace and local inference."""
 
+import re
 import tomllib
 from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
+
+_SERVER_NAME = re.compile(r"[a-z][a-z0-9_]{0,31}")
+_COMMAND = re.compile(r"[A-Za-z0-9_./+-]{1,256}")
+_TOOL_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,63}")
+_ENV_NAME = re.compile(r"[A-Z_][A-Z0-9_]{0,63}")
+_IMAGE = re.compile(r"[A-Za-z0-9_./:-]{1,128}")
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -64,11 +71,102 @@ class Settings(SettingsModel):
     limits: Limits = Field(default_factory=Limits)
 
 
-def load_settings(path: Path) -> Settings:
+class ToolServer(SettingsModel):
+    name: str
+    command: str
+    args: list[str] = Field(default_factory=list, max_length=24)
+    enabled: bool = True
+    required: bool = False
+    allow: list[str] = Field(default_factory=list, max_length=64)
+    env_pass: list[str] = Field(default_factory=list, max_length=8)
+
+    @model_validator(mode="after")
+    def check_process(self):
+        if not _SERVER_NAME.fullmatch(self.name):
+            raise ValueError("tool server name must be a short identifier")
+        if (
+            not _COMMAND.fullmatch(self.command)
+            or self.command.startswith("-")
+            or ".." in self.command.split("/")
+        ):
+            raise ValueError("tool command must be one executable name or path")
+        if any(not arg or "\x00" in arg or len(arg) > 512 for arg in self.args):
+            raise ValueError("tool arguments must be short text")
+        if len(set(self.allow)) != len(self.allow) or any(
+            not _TOOL_NAME.fullmatch(name) for name in self.allow
+        ):
+            raise ValueError("tool allow list must contain unique tool names")
+        if any(not _ENV_NAME.fullmatch(name) for name in self.env_pass):
+            raise ValueError("env_pass must list environment variable names")
+        return self
+
+
+class Recipe(SettingsModel):
+    id: str
+    argv: list[str] = Field(min_length=1, max_length=12)
+    timeout_seconds: int = Field(default=30, ge=1, le=120)
+    output_chars: int = Field(default=4000, ge=200, le=4000)
+
+    @model_validator(mode="after")
+    def check_recipe(self):
+        if not _SERVER_NAME.fullmatch(self.id):
+            raise ValueError("recipe id must be a short identifier")
+        if any(not arg or "\x00" in arg or len(arg) > 200 for arg in self.argv):
+            raise ValueError("recipe arguments must be short text")
+        if not _COMMAND.fullmatch(self.argv[0]) or ".." in self.argv[0].split("/"):
+            raise ValueError("recipe command must be one executable name or path")
+        return self
+
+
+class Checks(SettingsModel):
+    runtime: Literal["process", "docker"] = "process"
+    image: str = ""
+    recipes: list[Recipe] = Field(default_factory=list, max_length=16)
+
+    @model_validator(mode="after")
+    def check_runtime(self):
+        if self.runtime == "docker" and not _IMAGE.fullmatch(self.image):
+            raise ValueError("docker runtime needs an image name")
+        ids = [recipe.id for recipe in self.recipes]
+        if len(ids) != len(set(ids)):
+            raise ValueError("recipe ids must be unique")
+        return self
+
+
+class DeveloperSettings(Settings):
+    tools: list[ToolServer] = Field(min_length=1, max_length=12)
+    state_dir: Path | None = None
+    checks: Checks = Field(default_factory=Checks)
+
+    @model_validator(mode="after")
+    def check_tools(self):
+        names = [tool.name for tool in self.tools]
+        if len(names) != len(set(names)):
+            raise ValueError("tool server names must be unique")
+        if not any(tool.enabled for tool in self.tools):
+            raise ValueError("enable at least one tool server")
+        return self
+
+
+def _read_config(path: Path):
     data = tomllib.loads(path.read_text(encoding="utf-8"))
     data["workspace"] = (path.absolute().parent / data["workspace"]).resolve(
         strict=True
     )
     if not data["workspace"].is_dir():
         raise ValueError("workspace must be a directory")
-    return Settings.model_validate(data)
+    if data.get("state_dir"):
+        state = (path.absolute().parent / data["state_dir"]).resolve()
+        state.mkdir(parents=True, exist_ok=True)
+        if not state.is_dir():
+            raise ValueError("state_dir must be a directory")
+        data["state_dir"] = state
+    return data
+
+
+def load_settings(path: Path) -> Settings:
+    return Settings.model_validate(_read_config(path))
+
+
+def load_developer_settings(path: Path) -> DeveloperSettings:
+    return DeveloperSettings.model_validate(_read_config(path))

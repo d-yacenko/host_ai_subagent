@@ -68,7 +68,7 @@ def _visible(content):
     return text.strip()
 
 
-def _calls(message, seen):
+def _calls(message, seen, max_arguments=4000):
     raw = message.get("tool_calls")
     if not isinstance(raw, list) or not raw:
         return None
@@ -80,7 +80,7 @@ def _calls(message, seen):
         name, args = function.get("name"), function.get("arguments")
         if not isinstance(name, str) or not re.fullmatch(r"[a-zA-Z0-9_]{1,80}", name):
             return None
-        if not isinstance(args, str) or len(args) > 4000:
+        if not isinstance(args, str) or len(args) > max_arguments:
             return None
         try:
             if not isinstance(json.loads(args), dict):
