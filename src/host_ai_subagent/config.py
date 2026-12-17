@@ -148,11 +148,16 @@ class DeveloperSettings(Settings):
         return self
 
 
-def _read_config(path: Path):
+def _read_config(path: Path, workspace: Path | None = None):
     data = tomllib.loads(path.read_text(encoding="utf-8"))
-    data["workspace"] = (path.absolute().parent / data["workspace"]).resolve(
-        strict=True
-    )
+    if workspace is None:
+        data["workspace"] = (path.absolute().parent / data["workspace"]).resolve(
+            strict=True
+        )
+    else:
+        data["workspace"] = workspace.expanduser().resolve(strict=True)
+        if data["workspace"] == Path(data["workspace"].anchor):
+            raise ValueError("workspace must be a project directory")
     if not data["workspace"].is_dir():
         raise ValueError("workspace must be a directory")
     if data.get("state_dir"):
@@ -168,5 +173,7 @@ def load_settings(path: Path) -> Settings:
     return Settings.model_validate(_read_config(path))
 
 
-def load_developer_settings(path: Path) -> DeveloperSettings:
-    return DeveloperSettings.model_validate(_read_config(path))
+def load_developer_settings(
+    path: Path, workspace: Path | None = None
+) -> DeveloperSettings:
+    return DeveloperSettings.model_validate(_read_config(path, workspace))

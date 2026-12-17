@@ -10,9 +10,11 @@ import asyncio
 import hashlib
 import json
 import subprocess
+import sys
 import time
 import uuid
 from datetime import datetime, timezone
+from importlib import metadata
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -110,6 +112,13 @@ def _journal(settings, report, task, profile):
 
 def _harness_commit():
     try:
+        raw = metadata.distribution("host-ai-subagent").read_text("direct_url.json")
+        commit = json.loads(raw or "{}").get("vcs_info", {}).get("commit_id")
+    except (metadata.PackageNotFoundError, ValueError, AttributeError):
+        commit = None
+    if isinstance(commit, str) and len(commit) == 40:
+        return commit
+    try:
         result = subprocess.run(
             ["git", "rev-parse", "HEAD"],
             cwd=Path(__file__).resolve().parents[2],
@@ -126,11 +135,8 @@ def _harness_commit():
     return None
 
 
-def _with_workspace(settings: DeveloperSettings, path: Path) -> DeveloperSettings:
-    workspace = path.expanduser().resolve(strict=True)
-    if not workspace.is_dir() or workspace == Path(workspace.anchor):
-        raise ValueError("workspace must be a project directory")
-    return settings.model_copy(update={"workspace": workspace})
+def _default_config():
+    return Path(sys.prefix).parent / "developer.toml"
 
 
 def _relative(workspace: Path, path: str):
@@ -387,13 +393,11 @@ def create_developer(settings: DeveloperSettings) -> MCPServer:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", type=Path, required=True)
+    parser.add_argument("--config", type=Path, default=_default_config())
     parser.add_argument("--workspace", type=Path)
     args = parser.parse_args()
     try:
-        settings = load_developer_settings(args.config)
-        if args.workspace is not None:
-            settings = _with_workspace(settings, args.workspace)
+        settings = load_developer_settings(args.config, args.workspace)
         server = create_developer(settings)
     except (OSError, ValueError, KeyError, TypeError):
         parser.error("Cannot load developer configuration. Check workspace, llama and tools.")

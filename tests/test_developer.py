@@ -10,7 +10,6 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 from host_ai_subagent.config import ToolServer, load_developer_settings
-from host_ai_subagent.developer import _with_workspace
 from host_ai_subagent.toolbox import _environment
 
 FIXTURE = Path(__file__).with_name("fixture_tool.py")
@@ -41,16 +40,24 @@ def test_npx_ignores_a_dead_npmrc_proxy(monkeypatch):
 
 
 def test_workspace_flag_points_at_the_open_project(tmp_path):
-    settings = load_developer_settings(Path("examples/developer.toml"))
+    config = tmp_path / "tool" / "developer.toml"
+    config.parent.mkdir()
+    lines = Path("examples/developer.toml").read_text(encoding="utf-8").splitlines()
+    config.write_text(
+        "\n".join(line for line in lines if not line.startswith("workspace = ")),
+        encoding="utf-8",
+    )
     project = tmp_path / "project"
     project.mkdir()
-    updated = _with_workspace(settings, project)
-    assert updated.workspace == project.resolve()
-    assert updated.tools == settings.tools
+    settings = load_developer_settings(config, project)
+    assert settings.workspace == project.resolve()
+    assert settings.state_dir == (config.parent / "state").resolve()
     with pytest.raises(ValueError):
-        _with_workspace(settings, Path("/"))
+        load_developer_settings(config, Path("/"))
     with pytest.raises(FileNotFoundError):
-        _with_workspace(settings, tmp_path / "missing")
+        load_developer_settings(config, tmp_path / "missing")
+    with pytest.raises(KeyError):
+        load_developer_settings(config)
 
 
 def test_rejects_a_shell_command(tmp_path):
