@@ -10,6 +10,7 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 from host_ai_subagent.config import ToolServer, load_developer_settings
+from host_ai_subagent.developer import _with_workspace
 from host_ai_subagent.toolbox import _environment
 
 FIXTURE = Path(__file__).with_name("fixture_tool.py")
@@ -37,6 +38,19 @@ def test_npx_ignores_a_dead_npmrc_proxy(monkeypatch):
     env = _environment(spec)
     assert env["npm_config_proxy"] == "null"
     assert env["npm_config_https_proxy"] == "null"
+
+
+def test_workspace_flag_points_at_the_open_project(tmp_path):
+    settings = load_developer_settings(Path("examples/developer.toml"))
+    project = tmp_path / "project"
+    project.mkdir()
+    updated = _with_workspace(settings, project)
+    assert updated.workspace == project.resolve()
+    assert updated.tools == settings.tools
+    with pytest.raises(ValueError):
+        _with_workspace(settings, Path("/"))
+    with pytest.raises(FileNotFoundError):
+        _with_workspace(settings, tmp_path / "missing")
 
 
 def test_rejects_a_shell_command(tmp_path):

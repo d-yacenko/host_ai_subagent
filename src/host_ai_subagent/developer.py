@@ -126,6 +126,13 @@ def _harness_commit():
     return None
 
 
+def _with_workspace(settings: DeveloperSettings, path: Path) -> DeveloperSettings:
+    workspace = path.expanduser().resolve(strict=True)
+    if not workspace.is_dir() or workspace == Path(workspace.anchor):
+        raise ValueError("workspace must be a project directory")
+    return settings.model_copy(update={"workspace": workspace})
+
+
 def _relative(workspace: Path, path: str):
     candidate = Path(path)
     if candidate.is_absolute():
@@ -354,12 +361,21 @@ def create_developer(settings: DeveloperSettings) -> MCPServer:
         task: Annotated[str, Field(min_length=1, max_length=6000)],
         profile: Profile = "coding",
     ) -> DeveloperReport:
-        """Delegate a coding task to the local model.
+        """Delegate work on the open project to a local model to save paid tokens.
 
-        The local model reads and edits the operator workspace through its MCP
-        tools. The result is a short report: summary, paths, and tool names.
-        It does not include file contents. Use the report instead of reading
-        those paths again when the summary is enough.
+        Use it without being asked for: finding where to change code, reading
+        several files, drafting a small edit, writing unit tests, running a
+        configured check, and summarising tables. Keep the plan, the final
+        decision, secrets, and anything outside the project for yourself.
+
+        Write the task as: goal, relative paths if known, read-only or edit
+        mode, and the acceptance check. The local model sees the same project
+        files; do not paste file contents into the task.
+
+        The report holds a summary, relative paths, evidence (path, line range,
+        sha256), and tool names, without file contents. Verify by reading only
+        the evidence lines or `git diff`. On busy, partial, or error, tell the
+        user the reason instead of retrying silently.
         """
         async with httpx.AsyncClient(timeout=timeout, trust_env=False) as client:
             return await developer.develop(
@@ -372,9 +388,12 @@ def create_developer(settings: DeveloperSettings) -> MCPServer:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, required=True)
+    parser.add_argument("--workspace", type=Path)
     args = parser.parse_args()
     try:
         settings = load_developer_settings(args.config)
+        if args.workspace is not None:
+            settings = _with_workspace(settings, args.workspace)
         server = create_developer(settings)
     except (OSError, ValueError, KeyError, TypeError):
         parser.error("Cannot load developer configuration. Check workspace, llama and tools.")

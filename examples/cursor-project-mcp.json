@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "host-ai-developer": {
+      "command": "/usr/bin/python3",
+      "args": [
+        "-m",
+        "host_ai_subagent.developer",
+        "--config",
+        "/home/d.yacenko/work/host_ai_subagent/examples/developer.toml",
+        "--workspace",
+        "${workspaceFolder}"
+      ],
+      "env": {
+        "PYTHONPATH": "/home/d.yacenko/work/host_ai_subagent/src"
+      }
+    }
+  }
+}
