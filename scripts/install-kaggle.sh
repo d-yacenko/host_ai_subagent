@@ -21,8 +21,8 @@ text = (source / "examples/kaggle-developer.toml").read_text(encoding="utf-8")
 text = "\n".join(
     line for line in text.splitlines() if not line.startswith("workspace = ")
 ) + "\n"
-command = str(source / "kaggle-devstral/ensure.sh")
-text = text.replace('command = "kaggle-devstral/ensure.sh"', f'command = "{command}"', 1)
+command = str(source / "colab/ensure.sh")
+text = text.replace('command = "colab/ensure.sh"', f'command = "{command}"', 1)
 (target / "developer.toml").write_text(text, encoding="utf-8")
 print("wrote developer.toml; set llama.api_key_file before the first call")
 PY

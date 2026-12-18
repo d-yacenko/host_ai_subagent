@@ -7,8 +7,8 @@ flowchart LR
     QwenMcp -->|"127.0.0.1:18080"| QwenTunnel["laa-md-tunnel"]
     QwenTunnel -->|"SSH"| Qwen["llama-server на host"]
     KaggleMcp -->|"127.0.0.1:18081"| KaggleTunnel["kaggle-devstral-tunnel"]
-    KaggleTunnel -->|"SSH на sber :18082"| Proxy["прокси сессии Kaggle"]
-    Proxy --> Gemma["llama-server / Gemma 4 26B A4B"]
+    KaggleTunnel -->|"SSH на sber :18082"| Proxy
+    Proxy["прокси сессии Colab"] --> Gemma["llama-server / Gemma 4 26B A4B"]
     QwenMcp --> Work["Открытый проект"]
     KaggleMcp --> Work
 ```

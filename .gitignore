@@ -17,4 +17,5 @@ kaggle-devstral/dataset/
 /subagent.toml
 state/
 artifacts/
+colab/*.ipynb
 *.gguf

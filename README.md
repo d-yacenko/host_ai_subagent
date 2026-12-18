@@ -31,9 +31,10 @@ python3 -m venv .venv
 - [Уроки прототипа и методика измерения качества](docs/lessons-and-evaluation.md)
 - [Раунд 1 субагента-разработчика](docs/developer-round-1.md)
 - [Автоматическое делегирование из Cursor](docs/auto-delegation.md)
-- [Gemma 4 на Kaggle](docs/kaggle-devstral.md)
+- [Gemma 4 на Google Colab](docs/colab-gemma.md)
+- [Gemma 4 на Kaggle (предыдущий вариант)](docs/kaggle-devstral.md)
 - [Что сейчас запущено](docs/runtime.md)
 
 Первый этап реализации после передачи — прогон на целевом runtime и небольшой контрольной выборке. Очередь фоновых задач, правки в отдельном worktree, запуск проверок и инструменты для данных и ML описаны в плане.
 
-В Cursor и OpenCode работают два исполнителя. `host-ai-developer` вызывает Qwen на `host` через службу `laa-md-tunnel` и инструменты `develop` / `audit`. `host-ai-kaggle` вызывает Gemma 4 26B A4B на Kaggle через службу `kaggle-devstral-tunnel` и инструменты `develop_kaggle` / `audit_kaggle`; выключенную сессию вызов поднимает сам. Оба процесса стартуют на ноутбуке и видят открытый проект. Схема туннелей и служб — в [runtime](docs/runtime.md), подключение Kaggle — в [отдельной инструкции](docs/kaggle-devstral.md).
+В Cursor и OpenCode работают два исполнителя. `host-ai-developer` вызывает Qwen на `host` через службу `laa-md-tunnel` и инструменты `develop` / `audit`. `host-ai-kaggle` вызывает Gemma 4 26B A4B на Google Colab через службу `kaggle-devstral-tunnel` и инструменты `develop_kaggle` / `audit_kaggle`; выключенную сессию вызов поднимает сам. Оба процесса стартуют на ноутбуке и видят открытый проект. Схема туннелей и служб — в [runtime](docs/runtime.md), подключение Kaggle — в [отдельной инструкции](docs/kaggle-devstral.md).

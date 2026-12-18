@@ -1,0 +1,11 @@
+[Unit]
+Description=Colab Gemma agent keepalive (headless Chromium)
+After=network-online.target
+
+[Service]
+ExecStart=/home/d.yacenko/tools/colab-agent/venv/bin/python /home/d.yacenko/work/host_ai_subagent/colab/keepalive.py --daemon
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target
