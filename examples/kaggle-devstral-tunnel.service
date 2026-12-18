@@ -1,0 +1,11 @@
+[Unit]
+Description=Devstral on Kaggle via sber: local 18081 to 127.0.0.1:18082
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/ssh -o BatchMode=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -N -L 127.0.0.1:18081:127.0.0.1:18082 sber
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

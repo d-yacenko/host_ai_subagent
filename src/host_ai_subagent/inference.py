@@ -1,5 +1,7 @@
 """Provider adapter for a local llama-server with exact input token counting."""
 
+import json
+
 import httpx
 
 from host_ai_subagent.config import LlamaSettings
@@ -14,10 +16,27 @@ class Llama:
         self.settings = settings
         self.client = client
 
+    def _headers(self):
+        path = self.settings.api_key_file
+        if path is None:
+            return None
+        text = path.expanduser().read_text(encoding="utf-8").strip()
+        if text.startswith("{"):
+            value = json.loads(text).get("api_key")
+            if not isinstance(value, str) or not value.strip():
+                raise InferenceError("inference_unavailable")
+            text = value.strip()
+        if not text:
+            raise InferenceError("inference_unavailable")
+        return {"Authorization": f"Bearer {text}"}
+
     async def _json(self, method, path, *, timeout=None, **options):
         request_options = dict(options)
         if timeout is not None:
             request_options["timeout"] = timeout
+        headers = self._headers()
+        if headers is not None:
+            request_options["headers"] = headers
         try:
             response = await self.client.request(
                 method, self.settings.base_url.rstrip("/") + path, **request_options
@@ -43,7 +62,9 @@ class Llama:
     async def slot_busy(self):
         try:
             response = await self.client.get(
-                self.settings.base_url.rstrip("/") + "/slots", timeout=4
+                self.settings.base_url.rstrip("/") + "/slots",
+                timeout=4,
+                headers=self._headers(),
             )
             response.raise_for_status()
             value = response.json()
@@ -60,13 +81,6 @@ class Llama:
         body = {
             "model": settings.model,
             "messages": messages,
-            "chat_template_kwargs": {
-                "enable_thinking": settings.reasoning_effort != "off",
-                "preserve_thinking": settings.preserve_thinking,
-            },
-            "reasoning_effort": settings.reasoning_effort,
-            "reasoning_format": "deepseek",
-            "reasoning_budget_tokens": settings.reasoning_budget_tokens,
             "cache_prompt": settings.cache_prompt,
             "temperature": settings.temperature,
             "top_p": settings.top_p,
@@ -76,6 +90,14 @@ class Llama:
             "parallel_tool_calls": False,
             "tool_choice": "auto" if tools else "none",
         }
+        if settings.reasoning_effort != "off":
+            body["chat_template_kwargs"] = {
+                "enable_thinking": True,
+                "preserve_thinking": settings.preserve_thinking,
+            }
+            body["reasoning_effort"] = settings.reasoning_effort
+            body["reasoning_format"] = "deepseek"
+            body["reasoning_budget_tokens"] = settings.reasoning_budget_tokens
         if tools:
             body["tools"] = tools
         return body

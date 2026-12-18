@@ -22,6 +22,17 @@ _EXPOSED = re.compile(r"[A-Za-z0-9_]{1,80}")
 _LOCALE = ("LANG", "LC_ALL", "LC_CTYPE")
 _RESULT_CHARS = 6_000
 _SCHEMA_CHARS = 4_000
+_MUTATING_TOOLS = {
+    "write_file",
+    "append_file",
+    "edit_file",
+    "create_directory",
+    "create_directory_with_parents",
+    "move_file",
+    "delete_file",
+    "remove_file",
+    "remove_directory",
+}
 
 
 class ToolBoxError(Exception):
@@ -34,6 +45,8 @@ class Toolbox:
     def __init__(self, settings: DeveloperSettings):
         self.settings = settings
         self.schemas = []
+        self.read_only_schemas = []
+        self.read_only_names = set()
         self.unavailable = []
         self._sessions = {}
         self._stack = None
@@ -58,6 +71,17 @@ class Toolbox:
             self.schemas = [*_builtin_schemas(self.settings), *self.schemas]
             if len(self.schemas) > 48:
                 raise ToolBoxError("toolbox")
+            self.read_only_names = {"workspace_read_lines"}
+            self.read_only_names.update(
+                name
+                for name, (_, remote) in self._sessions.items()
+                if remote not in _MUTATING_TOOLS
+            )
+            self.read_only_schemas = [
+                schema
+                for schema in self.schemas
+                if schema["function"]["name"] in self.read_only_names
+            ]
             return self
         except Exception:
             await self._stack.aclose()

@@ -21,6 +21,7 @@ class SettingsModel(BaseModel):
 
 class LlamaSettings(SettingsModel):
     base_url: str = "http://127.0.0.1:18080"
+    api_key_file: Path | None = None
     model: str = Field(default="Qwen4-35B-A3B", min_length=1, max_length=128)
     context_tokens: int = Field(default=65_536, ge=2048)
     max_tokens: int = Field(default=4096, ge=64, le=8192)
@@ -56,6 +57,8 @@ class LlamaSettings(SettingsModel):
             raise ValueError("reasoning, output and context budgets must fit")
         if self.reasoning_effort == "off" and self.reasoning_budget_tokens != 0:
             raise ValueError("use zero reasoning budget with reasoning_effort = off")
+        if self.api_key_file is not None and not self.api_key_file.expanduser().is_file():
+            raise ValueError("api_key_file must exist")
         return self
 
 
@@ -133,10 +136,29 @@ class Checks(SettingsModel):
         return self
 
 
+class WakeSettings(SettingsModel):
+    command: str
+    args: list[str] = Field(default_factory=list, max_length=24)
+    timeout_seconds: int = Field(default=2400, ge=5, le=3600)
+
+    @model_validator(mode="after")
+    def check_command(self):
+        if (
+            not _COMMAND.fullmatch(self.command)
+            or self.command.startswith("-")
+            or ".." in self.command.split("/")
+        ):
+            raise ValueError("wake command must be one executable name or path")
+        if any(not arg or "\x00" in arg or len(arg) > 512 for arg in self.args):
+            raise ValueError("wake arguments must be short text")
+        return self
+
+
 class DeveloperSettings(Settings):
     tools: list[ToolServer] = Field(min_length=1, max_length=12)
     state_dir: Path | None = None
     checks: Checks = Field(default_factory=Checks)
+    wake: WakeSettings | None = None
 
     @model_validator(mode="after")
     def check_tools(self):

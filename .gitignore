@@ -8,6 +8,12 @@ build/
 dist/
 .env
 .env.*
+kaggle-devstral/env.json
+kaggle-devstral/api_key
+kaggle-devstral/tunnel_key
+kaggle-devstral/tunnel_key.pub
+kaggle-devstral/dataset/
+*.ovpn
 /subagent.toml
 state/
 artifacts/

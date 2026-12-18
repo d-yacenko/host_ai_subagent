@@ -3,6 +3,10 @@
     "host-ai-developer": {
       "command": "${userHome}/tools/host-ai-developer/venv/bin/host-ai-developer",
       "args": ["--workspace", "${workspaceFolder}"]
+    },
+    "host-ai-kaggle": {
+      "command": "${userHome}/tools/host-ai-kaggle/venv/bin/host-ai-developer",
+      "args": ["--workspace", "${workspaceFolder}"]
     }
   }
 }

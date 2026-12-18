@@ -1,0 +1,15 @@
+{
+  "id": "yacenko/devstral-agent-server",
+  "title": "devstral-agent-server",
+  "code_file": "run_server.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_tpu": false,
+  "enable_internet": true,
+  "dataset_sources": ["yacenko/llm-vpn-config"],
+  "competition_sources": [],
+  "kernel_sources": [],
+  "machine_shape": "NvidiaTeslaT4"
+}

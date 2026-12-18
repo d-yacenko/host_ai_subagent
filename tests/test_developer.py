@@ -155,6 +155,103 @@ def test_report_hides_tool_text_from_the_lead(tmp_path):
     assert Fixture.posts == 2
 
 
+def test_audit_hides_mutating_tools_and_blocks_writes(tmp_path):
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    (workspace / "note.txt").write_text("AUDIT_VALUE\n", encoding="utf-8")
+    seen_tools = []
+
+    class Fixture(BaseHTTPRequestHandler):
+        posts = 0
+
+        def reply(self, body):
+            data = json.dumps(body).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def do_GET(self):
+            if self.path == "/slots":
+                return self.reply([{"id": 0, "is_processing": False}])
+            assert self.path == "/props"
+            self.reply(
+                {
+                    "model_alias": "fixture",
+                    "default_generation_settings": {"n_ctx": 4096},
+                }
+            )
+
+        def do_POST(self):
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            if self.path.endswith("/input_tokens"):
+                return self.reply({"input_tokens": 120})
+            Fixture.posts += 1
+            seen_tools.append(
+                {tool["function"]["name"] for tool in body.get("tools", [])}
+            )
+            tool_messages = [
+                message["content"]
+                for message in body["messages"]
+                if message["role"] == "tool"
+            ]
+            if not tool_messages:
+                finish, message = "tool_calls", {
+                    "tool_calls": [
+                        {
+                            "id": "write",
+                            "function": {
+                                "name": "files_write_file",
+                                "arguments": json.dumps(
+                                    {"path": "note.txt", "content": "CHANGED"}
+                                ),
+                            },
+                        }
+                    ]
+                }
+            elif len(tool_messages) == 1:
+                assert "read_only_mode" in tool_messages[0]
+                finish, message = "tool_calls", {
+                    "tool_calls": [
+                        {
+                            "id": "read",
+                            "function": {
+                                "name": "workspace_read_lines",
+                                "arguments": json.dumps({"path": "note.txt"}),
+                            },
+                        }
+                    ]
+                }
+            else:
+                assert "1|AUDIT_VALUE" in tool_messages[1]
+                finish, message = "stop", {"content": "note.txt line 1 is clean."}
+            self.reply({"choices": [{"finish_reason": finish, "message": message}]})
+
+        def log_message(self, fmt, *args):
+            return
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as server:
+        config = _config(tmp_path, server.server_port)
+        worker = threading.Thread(target=server.serve_forever)
+        worker.start()
+        try:
+            report = asyncio.run(_audit_call(config))
+        finally:
+            server.shutdown()
+            worker.join()
+    assert report["status"] == "completed"
+    assert report["calls"] == [
+        {"name": "files_write_file", "ok": False},
+        {"name": "workspace_read_lines", "ok": True},
+    ]
+    assert report["evidence"][0]["path"] == "note.txt"
+    assert (workspace / "note.txt").read_text(encoding="utf-8") == "AUDIT_VALUE\n"
+    assert all("files_write_file" not in names for names in seen_tools)
+    assert all("run_check" not in names for names in seen_tools)
+    assert Fixture.posts == 3
+
+
 def test_required_tool_failure_does_not_call_the_model(tmp_path, monkeypatch):
     monkeypatch.delenv("GITHUB_PERSONAL_ACCESS_TOKEN", raising=False)
     workspace = tmp_path / "workspace"
@@ -305,6 +402,28 @@ async def _status_and_develop(config):
         return status.structured_content, result.structured_content
 
 
+async def _audit_call(config):
+    params = StdioServerParameters(
+        command=sys.executable,
+        args=["-m", "host_ai_subagent.developer", "--config", str(config)],
+        env={"PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src")},
+    )
+    async with (
+        asyncio.timeout(20),
+        stdio_client(params) as (reader, writer),
+        ClientSession(reader, writer) as session,
+    ):
+        await session.initialize()
+        tools = await session.list_tools()
+        audit = next(tool for tool in tools.tools if tool.name == "audit")
+        assert audit.annotations.read_only_hint is True
+        result = await session.call_tool(
+            "audit", {"task": "Audit note.txt for defects."}
+        )
+        assert not result.is_error
+        return result.structured_content
+
+
 async def _call(config):
     params = StdioServerParameters(
         command=sys.executable,
@@ -318,7 +437,11 @@ async def _call(config):
     ):
         await session.initialize()
         tools = await session.list_tools()
-        assert {tool.name for tool in tools.tools} == {"developer_status", "develop"}
+        assert {tool.name for tool in tools.tools} == {
+            "developer_status",
+            "develop",
+            "audit",
+        }
         status = await session.call_tool("developer_status")
         assert status.structured_content["ready"]
         assert status.structured_content["slot_busy"] is False

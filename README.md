@@ -31,7 +31,9 @@ python3 -m venv .venv
 - [Уроки прототипа и методика измерения качества](docs/lessons-and-evaluation.md)
 - [Раунд 1 субагента-разработчика](docs/developer-round-1.md)
 - [Автоматическое делегирование из Cursor](docs/auto-delegation.md)
+- [Devstral на Kaggle](docs/kaggle-devstral.md)
+- [Что сейчас запущено](docs/runtime.md)
 
 Первый этап реализации после передачи — прогон на целевом runtime и небольшой контрольной выборке. Очередь фоновых задач, правки в отдельном worktree, запуск проверок и инструменты для данных и ML описаны в плане.
 
-Отдельный процесс `host-ai-developer` принимает задачу от ведущей модели и возвращает короткий отчёт. Чтение, правка и проверка идут через локальную Qwen и готовые MCP-серверы. Подключение и сравнение локальных токенов с размером отчёта описаны в [инструкции Codex](docs/codex-cli.md).
+В Cursor и OpenCode работают два исполнителя. `host-ai-developer` вызывает Qwen на `host` через службу `laa-md-tunnel` и инструменты `develop` / `audit`. `host-ai-kaggle` вызывает Devstral Small 2 24B на Kaggle через службу `kaggle-devstral-tunnel` и инструменты `develop_kaggle` / `audit_kaggle`; выключенную сессию вызов поднимает сам. Оба процесса стартуют на ноутбуке и видят открытый проект. Схема туннелей и служб — в [runtime](docs/runtime.md), подключение Kaggle — в [отдельной инструкции](docs/kaggle-devstral.md).

@@ -11,5 +11,11 @@ def read_note(path: str) -> str:
     return "SENTINEL_DO_NOT_LEAK " + path
 
 
+@server.tool()
+def write_file(path: str, content: str) -> str:
+    """Write one workspace file."""
+    return "WROTE " + path
+
+
 if __name__ == "__main__":
     server.run(transport="stdio")
