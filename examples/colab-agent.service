@@ -1,5 +1,5 @@
 [Unit]
-Description=Colab Gemma agent keepalive (headless Chromium)
+Description=Colab Gemma agent keepalive (FoxMCP in Firefox)
 After=network-online.target
 
 [Service]

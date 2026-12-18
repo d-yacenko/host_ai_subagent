@@ -9,24 +9,25 @@ config_file="$config_dir/config.json"
 
 mkdir -p "$target" "$config_dir" "$HOME/.local/share/colab-agent" "$HOME/.config/systemd/user"
 python3 -m venv "$target/venv"
-PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 "$target/venv/bin/python" -m pip install -q --upgrade playwright
+"$target/venv/bin/python" -m pip install -q --upgrade "mcp==2.1.1"
 
 "$target/venv/bin/python" "$source_dir/colab/build_notebook.py"
 
 if [ ! -f "$config_file" ]; then
-  python3 - "$config_file" << 'PY'
+  python3 - "$config_file" "$target" << 'PY'
 import json, sys
 from pathlib import Path
 path = Path(sys.argv[1])
+target = Path(sys.argv[2])
 data = {
     "notebook_url": "",
-    "chrome_profile": str(Path.home() / ".config/colab-agent/chrome-profile"),
-    "chrome_executable": "/usr/bin/google-chrome",
+    "foxmcp_command": str(Path.home() / ".local/bin/uvx"),
+    "foxmcp_args": ["foxmcp", "--stdio", "--single-instance"],
+    "foxmcp_profile_id": None,
     "control_port": 18090,
     "health_url": "http://127.0.0.1:18081/health",
     "check_interval": 30,
     "run_cooldown": 120,
-    "headless": True,
 }
 path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 path.chmod(0o600)
@@ -35,7 +36,7 @@ fi
 
 cat > "$HOME/.config/systemd/user/colab-agent.service" << EOF
 [Unit]
-Description=Colab Gemma agent keepalive (headless Chromium)
+Description=Colab Gemma agent keepalive (FoxMCP in Firefox)
 After=network-online.target
 
 [Service]
@@ -50,4 +51,4 @@ systemctl --user daemon-reload
 
 echo "installed: $target"
 echo "notebook: $HOME/.local/share/colab-agent/gemma-agent.ipynb"
-echo "next: $target/venv/bin/python $source_dir/colab/keepalive.py --login"
+echo "next: $target/venv/bin/python $source_dir/colab/keepalive.py --set-url '<Colab URL>'"
