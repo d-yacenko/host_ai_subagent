@@ -10,7 +10,7 @@ commit=$(git -C "$source_dir" rev-parse HEAD)
 
 mkdir -p "$target/state"
 python3 -m venv "$target/venv"
-"$target/venv/bin/python" -m pip install -q --upgrade "git+file://$source_dir@$commit"
+"$target/venv/bin/python" -m pip install -q --force-reinstall "git+file://$source_dir@$commit"
 
 if [ ! -f "$target/developer.toml" ]; then
   grep -v '^workspace = ' "$source_dir/examples/developer.toml" > "$target/developer.toml"
