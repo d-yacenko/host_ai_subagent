@@ -1,4 +1,4 @@
-# Gemma 4 26B A4B на Google Colab. Ведущая модель вызывает develop_kaggle.
+# Gemma 4 26B A4B на Google Colab. Ведущая модель вызывает develop_colab.
 # Процесс запускается на ноутбуке и видит открытый проект.
 # 127.0.0.1:18081 — местный конец службы kaggle-devstral-tunnel, дальше sber:18082.
 # api_key_file допишите у себя на env.json. В этот файл пароль не записывается.
