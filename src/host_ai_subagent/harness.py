@@ -174,7 +174,7 @@ class Harness:
                 ) + cached
             if finish in {"stop", "length"} and not message.get("tool_calls"):
                 summary = _visible(message.get("content"))
-                report.summary = summary[:4000]
+                report.summary = summary[:8000]
                 if finish == "length":
                     report.reason = "generation_limit"
                 elif len(summary) > len(report.summary):

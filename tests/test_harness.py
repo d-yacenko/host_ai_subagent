@@ -119,7 +119,7 @@ def test_checks_context_before_sending_generation(tmp_path):
     ("content", "finish", "reason"),
     [
         ("Partial finding.", "length", "generation_limit"),
-        ("x" * 4001, "stop", "summary_limit"),
+        ("x" * 8001, "stop", "summary_limit"),
     ],
 )
 def test_truncated_summary_is_reported_as_partial(tmp_path, content, finish, reason):
@@ -140,4 +140,4 @@ def test_truncated_summary_is_reported_as_partial(tmp_path, content, finish, rea
     )
     assert report.status == "partial"
     assert report.reason == reason
-    assert report.summary == content[:4000]
+    assert report.summary == content[:8000]

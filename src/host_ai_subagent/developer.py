@@ -298,10 +298,10 @@ class Developer:
                 ) + cached
             if finish in {"stop", "length"} and not message.get("tool_calls"):
                 summary = _visible(message.get("content"))
-                report.summary = summary[:4000]
+                report.summary = summary[:8000]
                 if finish == "length":
                     report.reason = "generation_limit"
-                elif len(summary) > 4000:
+                elif len(summary) > 8000:
                     report.reason = "summary_limit"
                 elif not report.summary:
                     report.reason = "empty_response"
