@@ -6,7 +6,7 @@
 set -euo pipefail
 
 source_dir=$(cd "$(dirname "$0")/.." && pwd)
-target=${1:-"$HOME/tools/host-ai-kaggle"}
+target=${1:-"$HOME/tools/host-ai-colab"}
 commit=$(git -C "$source_dir" rev-parse HEAD)
 
 mkdir -p "$target/state"

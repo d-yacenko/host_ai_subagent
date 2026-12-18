@@ -17,7 +17,7 @@
 | Инструмент | Каталог | Модель |
 | --- | --- | --- |
 | `develop` | `~/tools/host-ai-developer` | Qwen4-35B-A3B, контекст 65 536 |
-| `develop_kaggle` | `~/tools/host-ai-kaggle` | Gemma-4-26B-A4B (MoE, Google Colab), контекст 32 768 |
+| `develop_colab` | `~/tools/host-ai-colab` | Gemma-4-26B-A4B (MoE, Google Colab), контекст 32 768 |
 
 Рабочая папка в TOML не записана. Cursor передаёт её аргументом `--workspace`. Секреты в эти файлы не входят.
 
@@ -34,9 +34,9 @@
         "type": "local",
         "command": ["/bin/sh", "-c", "exec \"$HOME/tools/host-ai-developer/venv/bin/host-ai-developer\" --config \"$HOME/tools/host-ai-developer/developer.toml\" --workspace \"$(pwd)\""]
       },
-      "host-ai-kaggle": {
+      "host-ai-colab": {
         "type": "local",
-        "command": ["/bin/sh", "-c", "exec \"$HOME/tools/host-ai-kaggle/venv/bin/host-ai-developer\" --config \"$HOME/tools/host-ai-kaggle/developer.toml\" --workspace \"$(pwd)\""],
+        "command": ["/bin/sh", "-c", "exec \"$HOME/tools/host-ai-colab/venv/bin/host-ai-developer\" --config \"$HOME/tools/host-ai-colab/developer.toml\" --workspace \"$(pwd)\""],
         "timeout": { "execution": 2600000 }
       }
     }
@@ -44,4 +44,4 @@
 }
 ```
 
-Проверка подключения: `opencode mcp list`. В сеансе доступны `developer_status`, `develop`, `audit` плюс `develop_kaggle`, `audit_kaggle`. `audit` — только чтение и поиск: изменяющие инструменты скрыты, попытка вызвать их возвращает `read_only_mode`. Запуск проверок в режиме аудита тоже недоступен.
+Проверка подключения: `opencode mcp list`. В сеансе доступны `developer_status`, `develop`, `audit` плюс `develop_colab`, `audit_colab`. `audit` — только чтение и поиск: изменяющие инструменты скрыты, попытка вызвать их возвращает `read_only_mode`. Запуск проверок в режиме аудита тоже недоступен.

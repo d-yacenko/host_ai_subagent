@@ -426,7 +426,7 @@ def create_developer(settings: DeveloperSettings) -> MCPServer:
             "user the reason instead of retrying silently."
         )
     else:
-        _develop.__name__ = "develop_kaggle"
+        _develop.__name__ = "develop_colab"
         _develop.__doc__ = (
             "Delegate coding work to Gemma 4 26B A4B on Google Colab. If that GPU session is off, "
             "start it and wait until it is ready before doing the task. It turns "
@@ -467,7 +467,7 @@ def create_developer(settings: DeveloperSettings) -> MCPServer:
             "user the reason instead of retrying silently."
         )
     else:
-        _audit.__name__ = "audit_kaggle"
+        _audit.__name__ = "audit_colab"
         _audit.__doc__ = (
             "Delegate a read-only code audit to Gemma 4 26B A4B on Google Colab. If that GPU "
             "session is off, start it and wait until it is ready. It turns "

@@ -10,7 +10,7 @@
 | Правило | `.cursor/rules/delegate-to-developer.mdc` | Действует в этом репозитории. Для других проектов текст переносится в User Rules Cursor |
 | Те же файлы | `.cursor/mcp.json` проекта | Оба процесса запускаются на ноутбуке с `--workspace ${workspaceFolder}` и видят открытый проект |
 | Qwen | `host-ai-developer`, инструмент `develop` | `127.0.0.1:18080` через службу `laa-md-tunnel` на `host` |
-| Gemma 4 | `host-ai-kaggle`, инструмент `develop_kaggle` | `127.0.0.1:18081` через службу `kaggle-devstral-tunnel` на `sber`, из Colab. Выключенную сессию вызов включает сам |
+| Gemma 4 | `host-ai-colab`, инструмент `develop_colab` | `127.0.0.1:18081` через службу `kaggle-devstral-tunnel` на `sber`, из Colab. Выключенную сессию вызов включает сам |
 
 Контекст в запросе не передаётся. Платная модель пишет цель и пути, Qwen читает файлы сама. Правки Qwen оказываются в рабочем дереве. Платная модель проверяет их через `git diff` и строки из `evidence`, коммит и push остаются за ней.
 
@@ -30,7 +30,7 @@
 
 ## Подключение к проекту
 
-1. Скопировать `examples/cursor-project-mcp.json` в `.cursor/mcp.json` нужного проекта. В нём команды `host-ai-developer` и `host-ai-kaggle` и `--workspace ${workspaceFolder}`.
+1. Скопировать `examples/cursor-project-mcp.json` в `.cursor/mcp.json` нужного проекта. В нём команды `host-ai-developer` и `host-ai-colab` и `--workspace ${workspaceFolder}`.
 2. Если в `~/.cursor/mcp.json` есть запись `host-ai-developer`, удалить её. Иначе Cursor покажет два сервера.
 3. Текст правила `.cursor/rules/delegate-to-developer.mdc` добавить в Cursor Settings → Rules → User Rules или скопировать файл в `.cursor/rules/` проекта.
 4. Перезапустить сервер в Customize → MCPs и открыть новый чат.
@@ -45,7 +45,7 @@
 
 ### 2. Второй исполнитель на Kaggle
 
-Сделано 18 декабря 2026. `host-ai-kaggle` — отдельная запись MCP, отдельный TOML в `~/tools/host-ai-kaggle` и отдельный GPU. Инструмент называется `develop_kaggle`, чтобы ведущая модель отличала его от `develop`. На Google Colab работает Gemma 4 26B A4B (MoE, ~3.8B активных), контекст 32 768. Сервер гаснет после 15 минут без запросов, keepalive поднимает сессию снова. Подробности — в [инструкции](colab-gemma.md).
+Сделано 18 декабря 2026. `host-ai-colab` — отдельная запись MCP, отдельный TOML в `~/tools/host-ai-colab` и отдельный GPU. Инструмент называется `develop_colab`, чтобы ведущая модель отличала его от `develop`. На Google Colab работает Gemma 4 26B A4B (MoE, ~3.8B активных), контекст 32 768. Сервер гаснет после 15 минут без запросов, keepalive поднимает сессию снова. Подробности — в [инструкции](colab-gemma.md).
 
 ### 3. Несколько ролей на одной Qwen
 
@@ -65,5 +65,5 @@
 
 - Модель может не вызвать `develop`, если считает задачу короткой. Это решение платной модели. Описание инструмента и правило влияют на него, но не гарантируют вызов.
 - Пока оценщик занимает слот llama, `develop` возвращает `busy`, и работу выполняет сама платная модель.
-- Туннель Qwen принадлежит стенду LAA MD. Остановка `laa-md-tunnel` отключает `develop` на ноутбуке. Остановка `kaggle-devstral-tunnel` отключает `develop_kaggle`, даже если сессия Kaggle ещё идёт.
+- Туннель Qwen принадлежит стенду LAA MD. Остановка `laa-md-tunnel` отключает `develop` на ноутбуке. Остановка `kaggle-devstral-tunnel` отключает `develop_colab`, даже если сессия Kaggle ещё идёт.
 - Холодный старт Gemma 4 скачивает веса (~17 ГБ) заново и может занять десятки минут. Пока идёт загрузка, повторный push не отправляется.

@@ -10,12 +10,12 @@
           "exec \"$HOME/tools/host-ai-developer/venv/bin/host-ai-developer\" --config \"$HOME/tools/host-ai-developer/developer.toml\" --workspace \"$(pwd)\""
         ]
       },
-      "host-ai-kaggle": {
+      "host-ai-colab": {
         "type": "local",
         "command": [
           "/bin/sh",
           "-c",
-          "exec \"$HOME/tools/host-ai-kaggle/venv/bin/host-ai-developer\" --config \"$HOME/tools/host-ai-kaggle/developer.toml\" --workspace \"$(pwd)\""
+          "exec \"$HOME/tools/host-ai-colab/venv/bin/host-ai-developer\" --config \"$HOME/tools/host-ai-colab/developer.toml\" --workspace \"$(pwd)\""
         ],
         "timeout": {
           "execution": 2600000
