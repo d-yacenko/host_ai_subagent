@@ -1,6 +1,6 @@
 {
-  "id": "yacenko/devstral-agent-server",
-  "title": "devstral-agent-server",
+  "id": "yacenko/gemma-agent-server",
+  "title": "gemma-agent-server",
   "code_file": "run_server.py",
   "language": "python",
   "kernel_type": "script",
