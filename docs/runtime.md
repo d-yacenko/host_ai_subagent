@@ -17,7 +17,7 @@
 | Инструмент | Каталог | Модель |
 | --- | --- | --- |
 | `develop` | `~/tools/host-ai-developer` | Qwen4-35B-A3B, контекст 65 536 |
-| `develop_kaggle` | `~/tools/host-ai-kaggle` | Devstral-Small-2-24B, контекст 32 768 |
+| `develop_kaggle` | `~/tools/host-ai-kaggle` | Gemma-4-26B-A4B (MoE), контекст 32 768 |
 
 Рабочая папка в TOML не записана. Cursor передаёт её аргументом `--workspace`. Секреты в эти файлы не входят.
 

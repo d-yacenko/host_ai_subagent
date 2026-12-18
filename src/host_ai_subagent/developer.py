@@ -428,7 +428,7 @@ def create_developer(settings: DeveloperSettings) -> MCPServer:
     else:
         _develop.__name__ = "develop_kaggle"
         _develop.__doc__ = (
-            "Delegate coding work to Devstral on Kaggle. If that GPU session is off, "
+            "Delegate coding work to Gemma 4 26B A4B on Kaggle. If that GPU session is off, "
             "start it and wait until it is ready before doing the task. It turns "
             "itself off after 15 minutes without requests.\n\n"
             "Use it for finding where to change code, reading several files, drafting "
@@ -469,7 +469,7 @@ def create_developer(settings: DeveloperSettings) -> MCPServer:
     else:
         _audit.__name__ = "audit_kaggle"
         _audit.__doc__ = (
-            "Delegate a read-only code audit to Devstral on Kaggle. If that GPU "
+            "Delegate a read-only code audit to Gemma 4 26B A4B on Kaggle. If that GPU "
             "session is off, start it and wait until it is ready. It turns "
             "itself off after 15 minutes without requests.\n\n"
             "Use it for checking a small diff or module for bugs, edge cases, "

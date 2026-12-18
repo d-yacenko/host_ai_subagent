@@ -1,5 +1,5 @@
 [Unit]
-Description=Devstral on Kaggle via sber: local 18081 to 127.0.0.1:18082
+Description=Gemma 4 on Kaggle via sber: local 18081 to 127.0.0.1:18082
 After=network-online.target
 
 [Service]

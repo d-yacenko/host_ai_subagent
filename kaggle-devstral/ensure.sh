@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start the Kaggle Devstral session when it is off, then wait until /health is ready.
+# Start the Kaggle Gemma session when it is off, then wait until /health is ready.
 # The laptop reaches sber through the user service kaggle-devstral-tunnel.
 set -euo pipefail
 

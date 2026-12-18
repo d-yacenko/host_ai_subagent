@@ -10,16 +10,16 @@ from urllib.request import Request, urlopen
 
 WORK_DIR = "/kaggle/temp"
 MODEL_DIR = os.path.join(WORK_DIR, "models")
-MODEL_REPO = "unsloth/Devstral-Small-2-24B-Instruct-2512-GGUF"
-MODEL_FILE = "Devstral-Small-2-24B-Instruct-2512-Q8_0.gguf"
+MODEL_REPO = "unsloth/gemma-4-26B-A4B-it-GGUF"
+MODEL_FILE = "gemma-4-26B-A4B-it-UD-Q4_K_M.gguf"
 MODEL_PATH = os.path.join(MODEL_DIR, MODEL_FILE)
 PREMOUNTED_MODEL = (
-    "/kaggle/input/devstral-small-2-q8/"
-    "Devstral-Small-2-24B-Instruct-2512-Q8_0.gguf"
+    "/kaggle/input/gemma-4-26b-a4b/"
+    "gemma-4-26B-A4B-it-UD-Q4_K_M.gguf"
 )
 LLAMA_PORT = 8081
 PROXY_PORT = 8080
-MODEL_ALIAS = "Devstral-Small-2-24B"
+MODEL_ALIAS = "Gemma-4-26B-A4B"
 
 os.makedirs(MODEL_DIR, exist_ok=True)
 
