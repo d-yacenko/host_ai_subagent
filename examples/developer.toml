@@ -114,5 +114,5 @@ runtime = "process"
 
 [[checks.recipes]]
 id = "pytest"
-argv = ["python3", "-m", "pytest", "-q"]
+argv = [".venv/bin/python", "-m", "pytest", "-q"]
 timeout_seconds = 60
