@@ -47,6 +47,7 @@ class Toolbox:
         self.schemas = []
         self.read_only_schemas = []
         self.read_only_names = set()
+        self._read_only_exposed = set()
         self.unavailable = []
         self._sessions = {}
         self._stack = None
@@ -71,12 +72,7 @@ class Toolbox:
             self.schemas = [*_builtin_schemas(self.settings), *self.schemas]
             if len(self.schemas) > 48:
                 raise ToolBoxError("toolbox")
-            self.read_only_names = {"workspace_read_lines"}
-            self.read_only_names.update(
-                name
-                for name, (_, remote) in self._sessions.items()
-                if remote not in _MUTATING_TOOLS
-            )
+            self.read_only_names = {"workspace_read_lines"} | self._read_only_exposed
             self.read_only_schemas = [
                 schema
                 for schema in self.schemas
@@ -159,11 +155,20 @@ class Toolbox:
                 raise ToolBoxError(spec.name)
             self._sessions[exposed] = (session, tool.name)
             self.schemas.append(_schema(exposed, tool))
+            if self._is_read_only(tool.name, tool):
+                self._read_only_exposed.add(exposed)
             added += 1
         if added == 0 and spec.required:
             raise ToolBoxError(spec.name)
         if added == 0:
             self.unavailable.append(spec.name)
+
+    def _is_read_only(self, remote, tool):
+        annotations = getattr(tool, "annotations", None)
+        return (
+            remote not in _MUTATING_TOOLS
+            and getattr(annotations, "read_only_hint", None) is True
+        )
 
 
 def _environment(spec):
