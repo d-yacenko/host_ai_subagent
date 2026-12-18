@@ -98,6 +98,8 @@ class Llama:
             body["reasoning_effort"] = settings.reasoning_effort
             body["reasoning_format"] = "deepseek"
             body["reasoning_budget_tokens"] = settings.reasoning_budget_tokens
+        else:
+            body["chat_template_kwargs"] = {"enable_thinking": False}
         if tools:
             body["tools"] = tools
         return body

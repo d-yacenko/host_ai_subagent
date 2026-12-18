@@ -77,6 +77,16 @@ def test_reserves_final_turn_and_preserves_reasoning(tmp_path):
     assert report.metrics.cached_input_tokens == 60
 
 
+def test_reasoning_off_explicitly_disables_template_thinking():
+    settings = LlamaSettings(
+        reasoning_effort="off", reasoning_budget_tokens=0, max_tokens=512
+    )
+    body = Llama(settings, None)._body([{"role": "user", "content": "x"}], [])
+    assert body["chat_template_kwargs"] == {"enable_thinking": False}
+    assert "reasoning_effort" not in body
+    assert "reasoning_budget_tokens" not in body
+
+
 def test_checks_context_before_sending_generation(tmp_path):
     settings = Settings(
         workspace=tmp_path,

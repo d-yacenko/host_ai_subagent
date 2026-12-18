@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Keep a private Google Colab notebook alive through FoxMCP in existing Firefox."""
+"""Keep a private Google Colab notebook alive through Browser MCP in existing Chrome."""
 
 import argparse
 import asyncio
@@ -16,9 +16,11 @@ from pathlib import Path
 CONFIG_PATH = Path.home() / ".config/colab-agent/config.json"
 DEFAULT_CONFIG = {
     "notebook_url": "",
-    "foxmcp_command": str(Path.home() / ".local/bin/uvx"),
-    "foxmcp_args": ["foxmcp", "--stdio", "--single-instance"],
-    "foxmcp_profile_id": None,
+    "node_executable": "/usr/bin/node22",
+    "browser_mcp_entry": str(
+        Path.home()
+        / "tools/colab-agent/browsermcp/node_modules/@browsermcp/mcp/dist/index.js"
+    ),
     "control_port": 18090,
     "health_url": "http://127.0.0.1:18081/health",
     "check_interval": 30,
@@ -61,16 +63,14 @@ def health_status(url):
         return None
 
 
-class FoxMCP:
-    """One persistent FoxMCP stdio session in a background asyncio thread."""
+class BrowserMCP:
+    """One persistent Browser MCP stdio session owning a background Chrome tab."""
 
     def __init__(self, config):
         self.config = config
         self.loop = asyncio.new_event_loop()
         self.session = None
         self.stack = None
-        self.profile_id = config.get("foxmcp_profile_id")
-        self.tab_id = None
         self.thread = threading.Thread(target=self._thread, daemon=True)
         self.thread.start()
 
@@ -85,17 +85,13 @@ class FoxMCP:
         await self._close()
         self.stack = AsyncExitStack()
         params = StdioServerParameters(
-            command=self.config["foxmcp_command"],
-            args=list(
-                self.config.get(
-                    "foxmcp_args", ["foxmcp", "--stdio", "--single-instance"]
-                )
-            ),
+            command=self.config["node_executable"],
+            args=[self.config["browser_mcp_entry"]],
         )
         reader, writer = await self.stack.enter_async_context(stdio_client(params))
         self.session = await self.stack.enter_async_context(ClientSession(reader, writer))
         await self.session.initialize()
-        log("FoxMCP session connected")
+        log("Browser MCP session connected")
 
     async def _close(self):
         try:
@@ -106,105 +102,27 @@ class FoxMCP:
         self.stack = None
         self.session = None
 
-    async def _call_tool(self, name, arguments):
+    async def _call(self, commands):
         if self.session is None:
             await self._connect()
-        result = await self.session.call_tool(name, arguments)
+        result = await self.session.call_tool("browser", {"commands": commands})
         text = "\n".join(
             getattr(item, "text", "") for item in getattr(result, "content", [])
         )
         return text, bool(getattr(result, "is_error", False))
 
-    async def _call_reconnecting(self, name, arguments):
+    async def _call_reconnecting(self, commands):
         try:
-            return await self._call_tool(name, arguments)
+            return await self._call(commands)
         except Exception:
             await self._connect()
-            return await self._call_tool(name, arguments)
+            return await self._call(commands)
 
-    def call(self, name, arguments=None, timeout=120):
+    def call(self, commands, timeout=120):
         future = asyncio.run_coroutine_threadsafe(
-            self._call_reconnecting(name, arguments or {}), self.loop
+            self._call_reconnecting(commands), self.loop
         )
         return future.result(timeout=timeout)
-
-    def ensure_profile(self):
-        if self.profile_id:
-            return self.profile_id
-        text, error = self.call("profiles_list")
-        if error:
-            raise RuntimeError(text[:240])
-        try:
-            data = json.loads(text)
-        except ValueError:
-            data = {}
-        profiles = data.get("profiles") if isinstance(data, dict) else None
-        if not profiles:
-            raise RuntimeError("foxmcp_extension_not_connected")
-        self.profile_id = int(profiles[0]["profile_id"])
-        log(f"FoxMCP profile {self.profile_id} {profiles[0].get('name', '')}")
-        return self.profile_id
-
-    def ensure_tab(self, url, reload=False):
-        profile = self.ensure_profile()
-        if self.tab_id is not None:
-            text, _ = self.call("tabs_list", {"profile_id": profile})
-            if f"ID {self.tab_id}:" not in text:
-                self.tab_id = None
-        if self.tab_id is None:
-            text, error = self.call(
-                "tabs_create",
-                {"profile_id": profile, "url": url, "active": False},
-            )
-            if error:
-                raise RuntimeError(text[:240])
-            match = re.search(r"ID (\d+)", text)
-            if not match:
-                raise RuntimeError(f"tab_create_failed: {text[:160]}")
-            self.tab_id = int(match.group(1))
-            log(f"created tab {self.tab_id}")
-            time.sleep(6)
-        if reload:
-            text, error = self.call(
-                "navigation_go_to_url",
-                {"profile_id": profile, "tab_id": self.tab_id, "url": url},
-            )
-            if error:
-                raise RuntimeError(text[:240])
-            time.sleep(6)
-        return profile, self.tab_id
-
-    def get_text(self, max_length=4000):
-        profile = self.ensure_profile()
-        text, error = self.call(
-            "content_get_text",
-            {
-                "profile_id": profile,
-                "tab_id": self.tab_id,
-                "max_length": max_length,
-            },
-        )
-        return text, error
-
-    def run_script(self, code):
-        profile = self.ensure_profile()
-        return self.call(
-            "content_execute_script",
-            {"profile_id": profile, "tab_id": self.tab_id, "code": code},
-        )
-
-
-_CLICK_BUTTON_JS = r"""
-(() => {
-  const visible = el => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
-  const buttons = Array.from(document.querySelectorAll('button, [role="button"], [role="menuitem"]'));
-  const wanted = new RegExp(%s, 'i');
-  const button = buttons.find(b => visible(b) && wanted.test((b.getAttribute('aria-label') || '') + ' ' + (b.innerText || '')));
-  if (!button) return 'not_found';
-  button.click();
-  return 'clicked';
-})()
-"""
 
 
 class RuntimeState:
@@ -232,46 +150,68 @@ class Keeper:
     def __init__(self, config, state):
         self.config = config
         self.state = state
-        self.fox = FoxMCP(config)
+        self.browser = BrowserMCP(config)
         self._last_run = 0.0
         self._need_start = True
 
-    def _click(self, pattern):
-        code = _CLICK_BUTTON_JS % json.dumps(pattern)
-        text, error = self.fox.run_script(code)
-        if error:
-            return f"script_error: {text[:200]}"
-        return text.strip().strip('"')
+    @staticmethod
+    def _ref(text, pattern):
+        for line in text.splitlines():
+            if re.search(pattern, line, re.I):
+                match = re.search(r"\[ref=(e\d+)\]", line)
+                if match:
+                    return match.group(1)
+        return None
+
+    def _call(self, commands, timeout=120):
+        return self.browser.call(commands, timeout=timeout)
 
     def _start_notebook(self):
         url = self.config["notebook_url"]
-        profile, tab = self.fox.ensure_tab(url, reload=True)
-        log(f"notebook tab {tab} opened in profile {profile}")
+        log(f"opening notebook {url}")
+        text, error = self._call(f"goto {url}\nwait 8000")
+        if error:
+            return f"goto_failed: {text[:200]}"
 
-        text, _ = self.fox.get_text(4000)
-        if "Войти" in text or "Sign in" in text:
-            return "login_required"
-        if "Слишком много сеансов" in text:
-            return "too_many_sessions"
+        deadline = time.time() + 45
+        connect_attempts = 0
+        while time.time() < deadline:
+            url_text, _ = self._call('eval "location.href"')
+            if "accounts.google.com" in url_text:
+                return "login_required"
+            if "colab.research.google.com" not in url_text:
+                return f"unexpected_page: {url_text[:120]}"
 
-        clicked = self._click(r"^(?:Подключиться|Переподключиться|Connect|Reconnect)\b")
-        if clicked.startswith("script_error"):
-            return clicked
-        if clicked == "clicked":
-            log("clicked connect")
-            time.sleep(6)
+            too_many, _ = self._call('find "Слишком много сеансов"')
+            if "Слишком много сеансов" in too_many and "No matches" not in too_many:
+                return "too_many_sessions"
+            login_text, _ = self._call('find "Вы вошли в аккаунт"')
+            if "Вы вошли в аккаунт" in login_text and "No matches" not in login_text:
+                return "login_required"
 
-        text, _ = self.fox.get_text(4000)
-        if "Слишком много сеансов" in text:
-            return "too_many_sessions"
+            text, _ = self._call(
+                'find "Подключиться"\nfind "Переподключиться"\n'
+                'find "Reconnect"\nfind "Connect"'
+            )
+            connect = self._ref(
+                text, r'button "(?:Подключиться|Переподключиться|Reconnect|Connect)'
+            )
+            if connect and connect_attempts < 4:
+                log(f"clicking connect {connect}")
+                self._call(f"click {connect}\nwait 8000")
+                connect_attempts += 1
+                continue
 
-        clicked = self._click(r"^(?:Запустить код в ячейке|Run cell)\b")
-        if clicked.startswith("script_error"):
-            return clicked
-        if clicked != "clicked":
-            return "run_button_not_found"
-        log("clicked run")
-        return None
+            text, _ = self._call('find "Запустить код в ячейке"\nfind "Run cell"')
+            run = self._ref(text, r'button "(?:Запустить код в ячейке|Run cell)')
+            if run:
+                log(f"clicking run {run}")
+                text, error = self._call(f"click {run}\nwait 3000")
+                if error:
+                    return f"run_failed: {text[:200]}"
+                return None
+            time.sleep(2)
+        return "run_button_not_found"
 
     def step(self):
         health = health_status(self.config["health_url"])
@@ -314,6 +254,7 @@ class Keeper:
             error = f"{type(exc).__name__}: {exc}"
         if error:
             log(f"start failed: {error}")
+            self._last_run = 0.0
             self.state.update(state="error", detail=error[:240])
         else:
             log("notebook cell start requested")

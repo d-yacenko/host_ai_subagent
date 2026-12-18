@@ -11,6 +11,17 @@ mkdir -p "$target" "$config_dir" "$HOME/.local/share/colab-agent" "$HOME/.config
 python3 -m venv "$target/venv"
 "$target/venv/bin/python" -m pip install -q --upgrade "mcp==2.1.1"
 
+browsermcp_node="$target/browsermcp/node_modules"
+if [ ! -f "$browsermcp_node/@browsermcp/mcp/dist/index.js" ]; then
+  entry=$(find "$HOME/.npm/_npx" -path '*/node_modules/@browsermcp/mcp/dist/index.js' 2>/dev/null | head -1 || true)
+  if [ -n "$entry" ]; then
+    cp -a "$(dirname "$(dirname "$(dirname "$entry")")")/." "$browsermcp_node/"
+  else
+    echo "Browser MCP package not found in npx cache; install @browsermcp/mcp@2.5.0 manually" >&2
+    exit 1
+  fi
+fi
+
 "$target/venv/bin/python" "$source_dir/colab/build_notebook.py"
 
 if [ ! -f "$config_file" ]; then
@@ -21,9 +32,8 @@ path = Path(sys.argv[1])
 target = Path(sys.argv[2])
 data = {
     "notebook_url": "",
-    "foxmcp_command": str(Path.home() / ".local/bin/uvx"),
-    "foxmcp_args": ["foxmcp", "--stdio", "--single-instance"],
-    "foxmcp_profile_id": None,
+    "node_executable": "/usr/bin/node22",
+    "browser_mcp_entry": str(target / "browsermcp/node_modules/@browsermcp/mcp/dist/index.js"),
     "control_port": 18090,
     "health_url": "http://127.0.0.1:18081/health",
     "check_interval": 30,
@@ -36,7 +46,7 @@ fi
 
 cat > "$HOME/.config/systemd/user/colab-agent.service" << EOF
 [Unit]
-Description=Colab Gemma agent keepalive (FoxMCP in Firefox)
+Description=Colab Gemma agent keepalive (Browser MCP in Chrome)
 After=network-online.target
 
 [Service]
