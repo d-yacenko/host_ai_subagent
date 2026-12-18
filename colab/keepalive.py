@@ -423,10 +423,13 @@ def main():
         save_config(cfg)
         print("saved notebook_url")
         return
-    config = load_config()
     if args.login:
-        run_login(config, args.url)
+        cfg = {**DEFAULT_CONFIG}
+        if CONFIG_PATH.is_file():
+            cfg.update(json.loads(CONFIG_PATH.read_text(encoding="utf-8")))
+        run_login(cfg, args.url)
         return
+    config = load_config()
     port = config["control_port"]
     if args.status:
         print(json.dumps(http_json(f"http://127.0.0.1:{port}/status"), ensure_ascii=False))
